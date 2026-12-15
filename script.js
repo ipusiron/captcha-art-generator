@@ -707,12 +707,23 @@ function downloadParams() {
 function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  try {
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+  } finally {
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+function tryDownload(save) {
+  try {
+    save();
+    if (statusKey === 'saveFailed') showStatus('');
+  } catch {
+    showStatus('saveFailed');
+  }
 }
 function loadParams(params) {
   const value = ArtCore.validateSettings(params);
@@ -730,6 +741,7 @@ let composing = false;
 function invalidateImport() { revision++; }
 async function handleFileLoad(event) {
   const file = event.target.files[0];
+  event.target.value = '';
   const ticket = ++revision;
   if (!file) return;
   try {
@@ -745,8 +757,6 @@ async function handleFileLoad(event) {
     if (value.text.trim()) showStatus('loaded');
   } catch {
     if (ticket === revision) showStatus('invalidSettings');
-  } finally {
-    if (ticket === revision) refs.fileInput.value = '';
   }
 }
 
@@ -788,9 +798,9 @@ refs.btnSeed.addEventListener('click', () => {
   render();
 });
 refs.btnGen.addEventListener('click', () => { invalidateImport(); render(); });
-refs.btnPNG.addEventListener('click', downloadPNG);
-refs.btnSVG.addEventListener('click', downloadSVG);
-refs.btnParams.addEventListener('click', downloadParams);
+refs.btnPNG.addEventListener('click', () => tryDownload(downloadPNG));
+refs.btnSVG.addEventListener('click', () => tryDownload(downloadSVG));
+refs.btnParams.addEventListener('click', () => tryDownload(downloadParams));
 refs.btnLoadParams.addEventListener('click', () => { invalidateImport(); refs.fileInput.click(); });
 refs.fileInput.addEventListener('change', handleFileLoad);
 refs.text.addEventListener('compositionstart', () => {

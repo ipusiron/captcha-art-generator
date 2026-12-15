@@ -38,3 +38,21 @@ test('comparison and mask controls have semantic labels and mobile-safe structur
   assert.match(css, /\.comparison-images[^}]+minmax\(0, 1fr\)/);
   assert.match(css, /\.comparison-table-wrap[^}]+overflow-x:auto/);
 });
+
+test('all three downloads recover after a failed attempt and release temporary links', () => {
+  const source = fs.readFileSync('script.js', 'utf8');
+  for (const name of ['PNG', 'SVG', 'Params']) assert.ok(source.includes('tryDownload(download' + name + ')'));
+  const link = { click() { throw new Error('blocked'); }, remove() { this.removed = true; } };
+  const env = {
+    URL: { createObjectURL() { return 'blob:test'; }, revokeObjectURL(url) { this.revoked = url; } },
+    setTimeout(fn) { fn(); }, document: { createElement: () => link, body: { append() {} } },
+    statusKey: '', showStatus(key) { env.statusKey = key; }
+  };
+  require('node:vm').runInNewContext(source.slice(source.indexOf('function downloadBlob('), source.indexOf('function loadParams(')), env);
+  env.tryDownload(() => env.downloadBlob({}, 'test.json'));
+  assert.equal(env.statusKey, 'saveFailed');
+  assert.ok(link.removed);
+  assert.equal(env.URL.revoked, 'blob:test');
+  env.tryDownload(() => {});
+  assert.equal(env.statusKey, '');
+});
